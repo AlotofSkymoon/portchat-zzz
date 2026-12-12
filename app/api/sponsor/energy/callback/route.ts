@@ -1,32 +1,41 @@
 import { NextResponse } from "next/server";
 
 import {
-  paidMatches,
-  queryEnergyOrder,
-  readSponsorOrder,
-  SPONSOR_ENERGY_AMOUNT,
+  checkNotify,
   nlPayConfig,
-  verifyCallback,
-  writeSponsorOrder,
+  originOf,
+  settleSponsorOrder,
+  verifyEpay,
+  verifyNativeCallback,
 } from "@/lib/nodeloc-energy";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /**
- * GET /api/sponsor/energy/callback —— NodeLoc 付款后的浏览器回跳。
+ * GET /api/sponsor/energy/callback —— 付款后的浏览器回跳（return_url）。
  *
- * ⚠️ 回跳参数一律不作为到账凭证：先验签，再拿 transaction_id
- * 主动调查询接口，确认 completed 且订单号 / 金额一致才标记 paid。
+ * 同一个端点还要接「平台把异步通知打到登记回调地址」的情况：
+ * 带 trade_status 的请求一律按通知处理，回纯文本 success（否则会被重试 5 次）。
+ *
+ * ⚠️ 回跳参数一律不作为到账凭证：先验签，再服务端主动查单确认。
  * 用户可能关掉收银台，所以另有 /status 供前端回来「检查支付」。
  */
 export async function GET(request: Request) {
   const url = new URL(request.url);
-  /* 反代下 x-forwarded-proto 才代表浏览器实际协议；本地 http 不强行升成 https */
-  const proto =
-    request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() ||
-    url.protocol.replace(":", "");
-  const origin = `${proto}://${url.host}`;
+  const origin = originOf(request);
+  const params: Record<string, string> = {};
+  url.searchParams.forEach((v, k) => {
+    params[k] = v;
+  });
+
+  const cfg = await nlPayConfig();
+
+  /* 带 trade_status 的是异步通知，不是浏览器回跳 —— 复用 notify 的口径 */
+  if ((params.sign || params.sign_type) && params.trade_status) {
+    return handleNotify(params, cfg);
+  }
+
   const back = (state: string, orderId?: string) =>
     NextResponse.redirect(
       new URL(
@@ -36,30 +45,27 @@ export async function GET(request: Request) {
       302,
     );
 
-  const cfg = await nlPayConfig();
   if (!cfg.ready) return back("notconfigured");
 
-  const params: Record<string, string> = {};
-  url.searchParams.forEach((v, k) => {
-    params[k] = v;
-  });
-  if (!(await verifyCallback(params, cfg.token))) return back("invalidsig");
+  const epayStyle = Boolean(params.sign || params.sign_type || params.out_trade_no);
+  const signed = epayStyle
+    ? cfg.protocol === "epay" && verifyEpay(params, cfg.key)
+    : cfg.protocol === "native" && (await verifyNativeCallback(params, cfg.token));
+  if (!signed) return back("invalidsig");
 
-  const orderId = String(params.external_reference ?? "").trim();
-  /* 订单号先校格式，再拿去读存储 —— 不让回跳参数当任意 key 用 */
-  if (!/^sp_[a-z0-9]{16,64}$/.test(orderId)) return back("expired");
-  const order = await readSponsorOrder(orderId);
-  if (!order) return back("expired");
-  if (order.status === "paid") return back("paid", orderId);
+  const orderId = String(params.out_trade_no || params.external_reference || "").trim();
+  const state = await settleSponsorOrder(cfg, orderId);
+  return back(state, orderId || undefined);
+}
 
-  const transactionId = String(params.transaction_id ?? "").trim() || order.transactionId;
-  const query = await queryEnergyOrder(cfg, transactionId);
-  if (
-    query.ok &&
-    paidMatches(query.data, orderId, SPONSOR_ENERGY_AMOUNT)
-  ) {
-    await writeSponsorOrder({ ...order, status: "paid", paidAt: Date.now() });
-    return back("paid", orderId);
-  }
-  return back("pending", orderId);
+/** 通知口径：验签 → 核对 pid / 订单号 / 金额 / 透传参数 → 主动查单 */
+async function handleNotify(
+  f: Record<string, string>,
+  cfg: Awaited<ReturnType<typeof nlPayConfig>>,
+): Promise<NextResponse> {
+  const check = await checkNotify(cfg, f);
+  if (!check.valid) return new NextResponse("fail", { status: 403 });
+  if (!check.ignore) await settleSponsorOrder(cfg, check.orderId);
+  /* 回纯文本 success + 2xx，否则平台会重试五次 */
+  return new NextResponse("success");
 }

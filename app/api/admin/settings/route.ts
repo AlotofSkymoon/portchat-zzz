@@ -58,17 +58,26 @@ export async function GET(request: Request) {
   }
 
   const settings = await readSiteSettings();
-  /* 令牌只回掩码、留空表示不修改 —— 明文永不进浏览器 */
-  const mask = String(settings.nodelocPayToken ?? "");
-  const tokenMask = mask ? "••••••••" + mask.slice(-4) : "";
+  /* 密钥 / 令牌只回掩码、输入框留空表示不修改 —— 明文永不进浏览器 */
+  const masked = (v: unknown) => {
+    const s = String(v ?? "");
+    return s ? "••••••••" + s.slice(-4) : "";
+  };
+  const envReady =
+    ((configValue("NODELOC_PAY_PID") || "").trim() &&
+      (configValue("NODELOC_PAY_KEY") || "").trim()) ||
+    ((configValue("NODELOC_PAY_APP_ID") || "").trim() &&
+      (configValue("NODELOC_PAY_TOKEN") || "").trim());
   return NextResponse.json({
-    settings: { ...settings, nodelocPayToken: "" },
+    settings: {
+      ...settings,
+      nodelocPayKey: "",
+      nodelocPayToken: "",
+    },
     storage: true,
-    nodelocPayTokenMask: tokenMask,
-    nodelocPayFromEnv: Boolean(
-      (configValue("NODELOC_PAY_APP_ID") || "").trim() &&
-      (configValue("NODELOC_PAY_TOKEN") || "").trim(),
-    ),
+    nodelocPayKeyMask: masked(settings.nodelocPayKey),
+    nodelocPayTokenMask: masked(settings.nodelocPayToken),
+    nodelocPayFromEnv: Boolean(envReady),
     /** 环境变量里已配预设 Key 的服务商 —— 面板里填的会被压过，必须告诉管理员 */
     presetFromEnv: presetProvidersFromEnv(),
     /**
@@ -143,7 +152,17 @@ export async function POST(request: Request) {
      * 被下架的模型（「最垃圾模型」投票后由管理员手动隐藏）。
      * 只接受字符串数组，其余一律当空数组，避免脏数据把整份配置写坏。
      */
-    /* NodeLoc 能量赞助：应用编号明文回显，令牌留空表示「不修改已保存的值」 */
+    /* ---- NodeLoc 能量赞助：四样凭据 ----
+     * 商户号 / 应用编号明文回显；密钥 / 令牌留空表示「不修改已保存的值」，
+     * 服务端只回掩码，绝不下发明文。协议、端点、汇率一律白名单校验，
+     * 免得手滑写个不认识的值让下单静默失效。 */
+    nodelocPayPid: String(body.nodelocPayPid ?? current.nodelocPayPid ?? "")
+      .trim()
+      .slice(0, 120),
+    nodelocPayKey:
+      body.nodelocPayKey === undefined || String(body.nodelocPayKey).trim() === ""
+        ? String(current.nodelocPayKey ?? "")
+        : String(body.nodelocPayKey).trim().slice(0, 300),
     nodelocPayAppId: String(body.nodelocPayAppId ?? current.nodelocPayAppId ?? "")
       .trim()
       .slice(0, 120),
@@ -151,6 +170,18 @@ export async function POST(request: Request) {
       body.nodelocPayToken === undefined || String(body.nodelocPayToken).trim() === ""
         ? String(current.nodelocPayToken ?? "")
         : String(body.nodelocPayToken).trim().slice(0, 300),
+    nodelocPayProtocol:
+      body.nodelocPayProtocol === "native" || body.nodelocPayProtocol === "auto"
+        ? body.nodelocPayProtocol
+        : "epay",
+    nodelocPayEpayEndpoint:
+      body.nodelocPayEpayEndpoint === "create" || body.nodelocPayEpayEndpoint === "mapi"
+        ? body.nodelocPayEpayEndpoint
+        : "submit",
+    nodelocEnergyPerMoney: (() => {
+      const n = Number(body.nodelocEnergyPerMoney ?? current.nodelocEnergyPerMoney ?? 100);
+      return Number.isFinite(n) && n >= 1 && n <= 1000000 ? Math.floor(n) : 100;
+    })(),
     hiddenModels: Array.isArray(body.hiddenModels)
       ? Array.from(
           new Set(
@@ -180,7 +211,7 @@ export async function POST(request: Request) {
   const saved = await readSiteSettings();
   return NextResponse.json({
     ok: true,
-    settings: { ...saved, nodelocPayToken: "" },
+    settings: { ...saved, nodelocPayKey: "", nodelocPayToken: "" },
     verified: saved.cloudSaveDefault === next.cloudSaveDefault,
   });
 }

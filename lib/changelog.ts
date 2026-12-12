@@ -40,8 +40,18 @@ export const CHANGELOG: ChangelogDay[] = [
       },
       {
         tag: "improve",
-        zh: "管理员面板新增「NodeLoc 能量赞助」，填 pay_ 应用编号与 tk_ 令牌即可，也可用环境变量覆盖；关掉收银台后还能回来点「检查支付」",
-        en: "A new admin panel section takes the pay_ app id and tk_ token (env vars can override them), and a status-check button recovers a closed checkout tab",
+        zh: "管理员面板新增「NodeLoc 能量赞助」，四样凭据都能填，也可用环境变量覆盖；关掉收银台后还能回来点「检查支付」",
+        en: "A new admin panel section takes all four app credentials (env vars can override them), and a status-check button recovers a closed checkout tab",
+      },
+      {
+        tag: "new",
+        zh: "新增易支付兼容协议：管理员面板现在能填应用详情里的四样 —— 商户号、密钥、应用编号 pay_、令牌 tk_，并可选协议 / 下单端点 / 汇率。默认走商户号 + 密钥，复用同一个正在收款的支付应用时不用重新生成令牌",
+        en: "Added ePay-compatible support: the admin panel now takes all four values from the app details — merchant id, key, pay_ app id and tk_ token — plus protocol, order endpoint and exchange rate. It defaults to merchant id + key, so reusing an existing live payment app needs no token regeneration",
+      },
+      {
+        tag: "improve",
+        zh: "回调与通知地址改为下单时传参覆盖，不用改应用详情里登记的地址；50 NL 按应用汇率折成金额并锁进订单，MD5 签名验签后仍以服务端主动查单为准",
+        en: "Callback and notify URLs are sent at order time instead of changing the registered URL; 50 NL is converted at the app's rate and locked into the order. MD5 signatures are verified, but only a server-side status query confirms payment",
       },
     ],
   },

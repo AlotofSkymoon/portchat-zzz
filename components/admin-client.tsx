@@ -314,9 +314,14 @@ interface SiteSettings {
   githubOauthDomains: { domain: string; clientId: string; clientSecret: string }[];
   /** 站点预设 API Key：内置服务商 → Key。填了所有用户都能用，不用自己填 */
   presetKeys: Record<string, string>;
-  /** NodeLoc 能量赞助：支付应用编号 / 原生接口令牌（令牌留空表示不修改） */
+  /** NodeLoc 能量赞助：应用详情里的四样凭据 + 协议 / 端点 / 汇率 */
+  nodelocPayPid: string;
+  nodelocPayKey: string;
   nodelocPayAppId: string;
   nodelocPayToken: string;
+  nodelocPayProtocol: "epay" | "native" | "auto";
+  nodelocPayEpayEndpoint: "submit" | "create" | "mapi";
+  nodelocEnergyPerMoney: number;
 }
 
 /**
@@ -351,11 +356,17 @@ function SiteSettingsCard() {
     githubClientSecret: "",
     githubOauthDomains: [],
     presetKeys: {},
+    nodelocPayPid: "",
+    nodelocPayKey: "",
     nodelocPayAppId: "",
     nodelocPayToken: "",
+    nodelocPayProtocol: "epay",
+    nodelocPayEpayEndpoint: "submit",
+    nodelocEnergyPerMoney: 100,
   });
   const [loading, setLoading] = React.useState(true);
-  /** 服务端只回令牌掩码；fromEnv 提示「环境变量压过面板值」 */
+  /** 服务端只回密钥 / 令牌掩码；fromEnv 提示「环境变量压过面板值」 */
+  const [nodelocPayKeyMask, setNodelocPayKeyMask] = React.useState("");
   const [nodelocPayTokenMask, setNodelocPayTokenMask] = React.useState("");
   const [nodelocPayFromEnv, setNodelocPayFromEnv] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
@@ -414,6 +425,7 @@ function SiteSettingsCard() {
         storage?: boolean;
         githubFromEnv?: boolean;
         presetFromEnv?: string[];
+        nodelocPayKeyMask?: string;
         nodelocPayTokenMask?: string;
         nodelocPayFromEnv?: boolean;
       };
@@ -443,11 +455,23 @@ function SiteSettingsCard() {
           githubClientId: data.settings.githubClientId ?? "",
           githubClientSecret: data.settings.githubClientSecret ?? "",
           presetKeys: data.settings.presetKeys ?? {},
+          nodelocPayPid: data.settings.nodelocPayPid ?? "",
+          nodelocPayKey: "",
           nodelocPayAppId: data.settings.nodelocPayAppId ?? "",
           nodelocPayToken: "",
+          nodelocPayProtocol:
+            data.settings.nodelocPayProtocol === "native" || data.settings.nodelocPayProtocol === "auto"
+              ? data.settings.nodelocPayProtocol
+              : "epay",
+          nodelocPayEpayEndpoint:
+            data.settings.nodelocPayEpayEndpoint === "create" || data.settings.nodelocPayEpayEndpoint === "mapi"
+              ? data.settings.nodelocPayEpayEndpoint
+              : "submit",
+          nodelocEnergyPerMoney: Number(data.settings.nodelocEnergyPerMoney ?? 100) || 100,
         });
       }
       setGithubFromEnv(Boolean(data.githubFromEnv));
+      setNodelocPayKeyMask(String(data.nodelocPayKeyMask ?? ""));
       setNodelocPayTokenMask(String(data.nodelocPayTokenMask ?? ""));
       setNodelocPayFromEnv(Boolean(data.nodelocPayFromEnv));
       setPresetFromEnv(Array.isArray(data.presetFromEnv) ? data.presetFromEnv : []);
@@ -773,37 +797,141 @@ function SiteSettingsCard() {
                 ) : null}
               </div>
 
-              {/* NodeLoc 能量赞助：站长在面板里填支付应用编号与令牌 */}
-              <div className="space-y-1.5">
-                <Label htmlFor="ss-nl-app" className="flex items-center gap-2">
+              {/* NodeLoc 能量赞助：应用详情里的四样凭据，全部可在后台填 */}
+              <div className="space-y-2 rounded-lg border border-dashed p-3">
+                <Label className="flex items-center gap-2">
                   <Zap className="h-4 w-4" />
                   {t("admin.nodelocEnergy")}
                 </Label>
-                <Input
-                  id="ss-nl-app"
-                  placeholder={t("admin.nodelocPayAppIdPlaceholder")}
-                  value={form.nodelocPayAppId}
-                  onChange={(e) => setForm((f) => ({ ...f, nodelocPayAppId: e.target.value }))}
-                  autoComplete="off"
-                />
-                <Input
-                  id="ss-nl-token"
-                  type="password"
-                  placeholder={
-                    nodelocPayTokenMask
-                      ? t("admin.nodelocPayTokenSaved", { mask: nodelocPayTokenMask })
-                      : t("admin.nodelocPayTokenPlaceholder")
-                  }
-                  value={form.nodelocPayToken}
-                  onChange={(e) => setForm((f) => ({ ...f, nodelocPayToken: e.target.value }))}
-                  autoComplete="off"
-                />
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-[11px] leading-relaxed text-muted-foreground">
+                  {t("admin.nodelocPayIntro")}
+                </p>
+
+                {/* ① 商户号 + ② 密钥：当前默认走的易支付协议 */}
+                <div className="space-y-1.5">
+                  <Label htmlFor="ss-nl-pid" className="text-xs">
+                    {t("admin.nodelocPayPid")}
+                  </Label>
+                  <Input
+                    id="ss-nl-pid"
+                    placeholder={t("admin.nodelocPayPidPlaceholder")}
+                    value={form.nodelocPayPid}
+                    onChange={(e) => setForm((f) => ({ ...f, nodelocPayPid: e.target.value }))}
+                    autoComplete="off"
+                  />
+                  <Input
+                    id="ss-nl-key"
+                    type="password"
+                    placeholder={
+                      nodelocPayKeyMask
+                        ? t("admin.nodelocPayKeySaved", { mask: nodelocPayKeyMask })
+                        : t("admin.nodelocPayKeyPlaceholder")
+                    }
+                    value={form.nodelocPayKey}
+                    onChange={(e) => setForm((f) => ({ ...f, nodelocPayKey: e.target.value }))}
+                    autoComplete="off"
+                  />
+                </div>
+
+                {/* ③ 应用编号 + ④ 原生令牌：填着备用，切到「原生」才用 */}
+                <div className="space-y-1.5">
+                  <Label htmlFor="ss-nl-app" className="text-xs">
+                    {t("admin.nodelocPayAppId")}
+                  </Label>
+                  <Input
+                    id="ss-nl-app"
+                    placeholder={t("admin.nodelocPayAppIdPlaceholder")}
+                    value={form.nodelocPayAppId}
+                    onChange={(e) => setForm((f) => ({ ...f, nodelocPayAppId: e.target.value }))}
+                    autoComplete="off"
+                  />
+                  <Input
+                    id="ss-nl-token"
+                    type="password"
+                    placeholder={
+                      nodelocPayTokenMask
+                        ? t("admin.nodelocPayTokenSaved", { mask: nodelocPayTokenMask })
+                        : t("admin.nodelocPayTokenPlaceholder")
+                    }
+                    value={form.nodelocPayToken}
+                    onChange={(e) => setForm((f) => ({ ...f, nodelocPayToken: e.target.value }))}
+                    autoComplete="off"
+                  />
+                  <p className="text-[11px] text-muted-foreground">
+                    {t("admin.nodelocPayTokenHint")}
+                  </p>
+                </div>
+
+                {/* 协议 / 下单端点 / 汇率 */}
+                <div className="grid gap-2 sm:grid-cols-3">
+                  <div className="space-y-1">
+                    <Label htmlFor="ss-nl-proto" className="text-xs">
+                      {t("admin.nodelocPayProtocol")}
+                    </Label>
+                    <select
+                      id="ss-nl-proto"
+                      className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
+                      value={form.nodelocPayProtocol}
+                      onChange={(e) =>
+                        setForm((f) => ({
+                          ...f,
+                          nodelocPayProtocol: e.target.value as "epay" | "native" | "auto",
+                        }))
+                      }
+                    >
+                      <option value="epay">{t("admin.nodelocPayProtocolEpay")}</option>
+                      <option value="native">{t("admin.nodelocPayProtocolNative")}</option>
+                      <option value="auto">{t("admin.nodelocPayProtocolAuto")}</option>
+                    </select>
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="ss-nl-ep" className="text-xs">
+                      {t("admin.nodelocPayEndpoint")}
+                    </Label>
+                    <select
+                      id="ss-nl-ep"
+                      className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
+                      value={form.nodelocPayEpayEndpoint}
+                      onChange={(e) =>
+                        setForm((f) => ({
+                          ...f,
+                          nodelocPayEpayEndpoint: e.target.value as "submit" | "create" | "mapi",
+                        }))
+                      }
+                    >
+                      <option value="submit">submit.php</option>
+                      <option value="create">pay/create</option>
+                      <option value="mapi">mapi.php</option>
+                    </select>
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="ss-nl-rate" className="text-xs">
+                      {t("admin.nodelocEnergyPerMoney")}
+                    </Label>
+                    <Input
+                      id="ss-nl-rate"
+                      type="number"
+                      min={1}
+                      max={1000000}
+                      value={form.nodelocEnergyPerMoney}
+                      onChange={(e) =>
+                        setForm((f) => ({
+                          ...f,
+                          nodelocEnergyPerMoney: Number(e.target.value) || 100,
+                        }))
+                      }
+                    />
+                  </div>
+                </div>
+
+                <p className="text-[11px] leading-relaxed text-muted-foreground">
                   {t("admin.nodelocPayCallback")}{" "}
                   <code className="rounded bg-muted/50 px-1 py-0.5">/api/sponsor/energy/callback</code>
+                  {" · "}
+                  <code className="rounded bg-muted/50 px-1 py-0.5">/api/sponsor/energy/notify</code>
                 </p>
-                <p className="text-[11px] text-muted-foreground">
-                  {t("admin.nodelocPayHint", { amount: 50 })}
+                <p className="text-[11px] leading-relaxed text-muted-foreground">
+                  {t("admin.nodelocPayHint", { amount: 50, money: (50 / (form.nodelocEnergyPerMoney || 100)).toFixed(2) })}
                 </p>
                 {nodelocPayFromEnv ? (
                   <p className="text-[11px] text-amber-600 dark:text-amber-400">

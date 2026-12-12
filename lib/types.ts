@@ -286,18 +286,33 @@ export interface SiteSettings {
    */
   hiddenModels: string[];
 
-  /* ---- NodeLoc 能量赞助（管理员面板里填，环境变量优先）---- */
+  /* ---- NodeLoc 能量赞助（管理员面板里填，环境变量优先）----
+   *
+   * 对应支付应用「应用详情」里圈出的四样：
+   *   ① 商户号（易支付 pid，例如 61）
+   *   ② 密钥（易支付 MD5 签名密钥，点「显示 / 复制」拿明文）
+   *   ③ 应用编号 pay_…（原生用，可先填着备用）
+   *   ④ 原生接口令牌 tk_…（只在生成时显示一次）
+   *
+   * 当前默认走易支付（①②）：这样能复用 Noxc 那个正在收款的应用，
+   * 不用点「重新生成」令牌、不用改应用详情里登记的回调地址。
+   * 以后拿到新应用的 tk_，把协议切成「原生」即可，无需改代码。
+   */
 
-  /**
-   * 支付应用编号（pay_…），来自 www.nodeloc.com/payment/applications 应用详情。
-   * 非敏感，可在面板里回显。
-   */
+  /** ① 易支付商户号（非敏感，可回显） */
+  nodelocPayPid: string;
+  /** ② 易支付商户密钥，只在服务端使用，公开接口永不下发 */
+  nodelocPayKey: string;
+  /** ③ 原生支付应用编号 pay_…（非敏感，可回显） */
   nodelocPayAppId: string;
-  /**
-   * 原生接口令牌（tk_…），只在服务端使用。
-   * 面板里留空表示「不修改已保存的值」，公开接口永不下发。
-   */
+  /** ④ 原生接口令牌 tk_…（只显示一次；面板留空表示不修改） */
   nodelocPayToken: string;
+  /** 接入协议：epay（默认）/ native / auto */
+  nodelocPayProtocol: "epay" | "native" | "auto";
+  /** 易支付下单端点：submit（应用详情给的 submit.php，默认）/ create / mapi */
+  nodelocPayEpayEndpoint: "submit" | "create" | "mapi";
+  /** 1 个应用币种单位折多少能量（应用编辑页可查看/更新，默认 100） */
+  nodelocEnergyPerMoney: number;
 }
 
 export const DEFAULT_SITE_SETTINGS: SiteSettings = {
@@ -317,6 +332,11 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   presetKeys: {},
   providerModels: {},
   hiddenModels: [],
+  nodelocPayPid: "",
+  nodelocPayKey: "",
   nodelocPayAppId: "",
   nodelocPayToken: "",
+  nodelocPayProtocol: "epay",
+  nodelocPayEpayEndpoint: "submit",
+  nodelocEnergyPerMoney: 100,
 };

@@ -40,8 +40,14 @@ export const dynamic = "force-dynamic";
 
 /** 去掉密钥字段，只保留可以公开的部分 */
 function publicSettings(settings: SiteSettings): SiteSettings {
-  /* NodeLoc 令牌绝不下发公开接口 */
-  return { ...settings, githubClientSecret: "", presetKeys: {}, nodelocPayToken: "" };
+  /* NodeLoc 密钥 / 令牌绝不下发公开接口 */
+  return {
+    ...settings,
+    githubClientSecret: "",
+    presetKeys: {},
+    nodelocPayKey: "",
+    nodelocPayToken: "",
+  };
 }
 
 /**

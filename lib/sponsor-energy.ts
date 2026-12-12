@@ -7,5 +7,18 @@
  */
 /** 每次赞助固定 50 NL */
 export const SPONSOR_ENERGY_AMOUNT = 50;
-/** 登记在 NodeLoc 支付应用里的回跳地址 */
+
+/** 应用详情里写的汇率：1 CNY = 100 能量（可在管理员面板改） */
+export const DEFAULT_ENERGY_PER_MONEY = 100;
+
+/** 浏览器付款后回跳（下单时作为 return_url 传给平台，不用预先登记） */
 export const SPONSOR_ENERGY_CALLBACK_PATH = "/api/sponsor/energy/callback";
+
+/** 服务端异步通知（下单时作为 notify_url 传给平台） */
+export const SPONSOR_ENERGY_NOTIFY_PATH = "/api/sponsor/energy/notify";
+
+/** 下单金额：能量按应用汇率折成「应用所设币种」，两位小数 */
+export function energyToMoney(energy: number, energyPerMoney: number): string {
+  const rate = Number.isFinite(energyPerMoney) && energyPerMoney > 0 ? energyPerMoney : DEFAULT_ENERGY_PER_MONEY;
+  return (energy / rate).toFixed(2);
+}
