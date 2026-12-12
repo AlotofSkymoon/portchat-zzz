@@ -4,13 +4,8 @@ import Link from "next/link";
 import { ArrowLeft, Coffee, Github, HeartHandshake, Share2 } from "lucide-react";
 
 import { useI18n } from "@/components/i18n-provider";
-import { SponsorChannels } from "@/components/sponsor/sponsor-qr";
-import {
-  REPO_URL,
-  SHOW_SOURCE_LINKS,
-  SITE_NAME,
-  SPONSOR_CHANNELS,
-} from "@/lib/site";
+import { EnergyCard } from "@/components/sponsor/energy-card";
+import { REPO_URL, SHOW_SOURCE_LINKS, SITE_NAME } from "@/lib/site";
 
 /**
  * 赞助页的文案主体。
@@ -93,8 +88,8 @@ export function SponsorContent() {
         </p>
       </header>
 
-      {/* 收款码 —— 客户端组件，图片加载失败时优雅降级 */}
-      <SponsorChannels channels={SPONSOR_CHANNELS} />
+      {/* NodeLoc 能量收银台：下单 → 官方收银台 → 服务端查单确认 */}
+      <EnergyCard />
 
       {/* 资金去向 */}
       <section className="mt-10">

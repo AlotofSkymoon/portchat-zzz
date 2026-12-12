@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata = {
   title: pageTitle("赞助"),
-  description: "服务器、域名、API 额度用的都是免费额度，站长不担心这块 —— 赞助会直接变成他的生活经费和购物基金。",
+  description: "用 NodeLoc 能量支持本站，每次 50 NL。付款在 NodeLoc 官方收银台完成，本站只负责下单与服务端查单。",
 };
 
 export default function SponsorPage() {

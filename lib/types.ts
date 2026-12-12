@@ -285,6 +285,19 @@ export interface SiteSettings {
    * 所以这里只存「管理员点了隐藏」的模型，投票本身不自动改这个字段。
    */
   hiddenModels: string[];
+
+  /* ---- NodeLoc 能量赞助（管理员面板里填，环境变量优先）---- */
+
+  /**
+   * 支付应用编号（pay_…），来自 www.nodeloc.com/payment/applications 应用详情。
+   * 非敏感，可在面板里回显。
+   */
+  nodelocPayAppId: string;
+  /**
+   * 原生接口令牌（tk_…），只在服务端使用。
+   * 面板里留空表示「不修改已保存的值」，公开接口永不下发。
+   */
+  nodelocPayToken: string;
 }
 
 export const DEFAULT_SITE_SETTINGS: SiteSettings = {
@@ -304,4 +317,6 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   presetKeys: {},
   providerModels: {},
   hiddenModels: [],
+  nodelocPayAppId: "",
+  nodelocPayToken: "",
 };

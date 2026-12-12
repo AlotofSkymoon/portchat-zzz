@@ -25,6 +25,27 @@ export const CHANGELOG_START_DATE = "2026-10-09";
 
 export const CHANGELOG: ChangelogDay[] = [
   {
+    date: "2026-12-12",
+    title: { zh: "赞助改用 NodeLoc 能量", en: "Sponsorship now uses NodeLoc Energy" },
+    entries: [
+      {
+        tag: "new",
+        zh: "赞助页不再贴静态收款码：改成跳 NodeLoc 官方收银台，每笔固定 50 NL。下单与查单都在服务端完成，浏览器只拿到订单号和收银台地址",
+        en: "The sponsor page no longer shows a static QR code. It now opens NodeLoc's official checkout for a fixed 50 NL per order; ordering and status queries happen server-side",
+      },
+      {
+        tag: "improve",
+        zh: "接入照 Noxc 的原生能量支付口径：HMAC-SHA256 签名、回跳验签、服务端主动查单确认后才算到账；令牌只在服务端使用，公开接口与浏览器都拿不到",
+        en: "Integration follows Noxc's native Energy Payment: HMAC-SHA256 signing, callback verification, and a server-side status query before anything counts as paid. The token never leaves the server",
+      },
+      {
+        tag: "improve",
+        zh: "管理员面板新增「NodeLoc 能量赞助」，填 pay_ 应用编号与 tk_ 令牌即可，也可用环境变量覆盖；关掉收银台后还能回来点「检查支付」",
+        en: "A new admin panel section takes the pay_ app id and tk_ token (env vars can override them), and a status-check button recovers a closed checkout tab",
+      },
+    ],
+  },
+  {
     date: "2026-10-25",
     title: { zh: "端砚模型更新，移除浦语", en: "InkStone models refreshed, InternLM removed" },
     entries: [

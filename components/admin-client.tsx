@@ -25,6 +25,7 @@ import {
   Trash2,
   TriangleAlert,
   User as UserIcon,
+  Zap,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -313,6 +314,9 @@ interface SiteSettings {
   githubOauthDomains: { domain: string; clientId: string; clientSecret: string }[];
   /** 站点预设 API Key：内置服务商 → Key。填了所有用户都能用，不用自己填 */
   presetKeys: Record<string, string>;
+  /** NodeLoc 能量赞助：支付应用编号 / 原生接口令牌（令牌留空表示不修改） */
+  nodelocPayAppId: string;
+  nodelocPayToken: string;
 }
 
 /**
@@ -347,8 +351,13 @@ function SiteSettingsCard() {
     githubClientSecret: "",
     githubOauthDomains: [],
     presetKeys: {},
+    nodelocPayAppId: "",
+    nodelocPayToken: "",
   });
   const [loading, setLoading] = React.useState(true);
+  /** 服务端只回令牌掩码；fromEnv 提示「环境变量压过面板值」 */
+  const [nodelocPayTokenMask, setNodelocPayTokenMask] = React.useState("");
+  const [nodelocPayFromEnv, setNodelocPayFromEnv] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
   /**
    * 读取结果的提示。
@@ -405,6 +414,8 @@ function SiteSettingsCard() {
         storage?: boolean;
         githubFromEnv?: boolean;
         presetFromEnv?: string[];
+        nodelocPayTokenMask?: string;
+        nodelocPayFromEnv?: boolean;
       };
 
       if (!res.ok) {
@@ -432,9 +443,13 @@ function SiteSettingsCard() {
           githubClientId: data.settings.githubClientId ?? "",
           githubClientSecret: data.settings.githubClientSecret ?? "",
           presetKeys: data.settings.presetKeys ?? {},
+          nodelocPayAppId: data.settings.nodelocPayAppId ?? "",
+          nodelocPayToken: "",
         });
       }
       setGithubFromEnv(Boolean(data.githubFromEnv));
+      setNodelocPayTokenMask(String(data.nodelocPayTokenMask ?? ""));
+      setNodelocPayFromEnv(Boolean(data.nodelocPayFromEnv));
       setPresetFromEnv(Array.isArray(data.presetFromEnv) ? data.presetFromEnv : []);
       // storage:false 表示后端没配存储，配置能读但保存会失败，提前告知
       if (data.storage === false) {
@@ -754,6 +769,45 @@ function SiteSettingsCard() {
                 {githubFromEnv ? (
                   <p className="text-[11px] text-amber-600 dark:text-amber-400">
                     {t("admin.githubFromEnv")}
+                  </p>
+                ) : null}
+              </div>
+
+              {/* NodeLoc 能量赞助：站长在面板里填支付应用编号与令牌 */}
+              <div className="space-y-1.5">
+                <Label htmlFor="ss-nl-app" className="flex items-center gap-2">
+                  <Zap className="h-4 w-4" />
+                  {t("admin.nodelocEnergy")}
+                </Label>
+                <Input
+                  id="ss-nl-app"
+                  placeholder={t("admin.nodelocPayAppIdPlaceholder")}
+                  value={form.nodelocPayAppId}
+                  onChange={(e) => setForm((f) => ({ ...f, nodelocPayAppId: e.target.value }))}
+                  autoComplete="off"
+                />
+                <Input
+                  id="ss-nl-token"
+                  type="password"
+                  placeholder={
+                    nodelocPayTokenMask
+                      ? t("admin.nodelocPayTokenSaved", { mask: nodelocPayTokenMask })
+                      : t("admin.nodelocPayTokenPlaceholder")
+                  }
+                  value={form.nodelocPayToken}
+                  onChange={(e) => setForm((f) => ({ ...f, nodelocPayToken: e.target.value }))}
+                  autoComplete="off"
+                />
+                <p className="text-[11px] text-muted-foreground">
+                  {t("admin.nodelocPayCallback")}{" "}
+                  <code className="rounded bg-muted/50 px-1 py-0.5">/api/sponsor/energy/callback</code>
+                </p>
+                <p className="text-[11px] text-muted-foreground">
+                  {t("admin.nodelocPayHint", { amount: 50 })}
+                </p>
+                {nodelocPayFromEnv ? (
+                  <p className="text-[11px] text-amber-600 dark:text-amber-400">
+                    {t("admin.nodelocPayFromEnv")}
                   </p>
                 ) : null}
               </div>

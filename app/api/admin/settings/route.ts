@@ -12,6 +12,7 @@ import {
 import { presetProvidersFromEnv, sanitizePresetKeys } from "@/lib/preset-keys";
 import { sanitizeProviderModels } from "@/lib/config";
 import { serverT, serverT as st } from "@/lib/i18n/server";
+import { configValue } from "@/lib/runtime-config";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -56,9 +57,18 @@ export async function GET(request: Request) {
     return NextResponse.json({ settings: DEFAULT_SITE_SETTINGS, storage: false });
   }
 
+  const settings = await readSiteSettings();
+  /* 令牌只回掩码、留空表示不修改 —— 明文永不进浏览器 */
+  const mask = String(settings.nodelocPayToken ?? "");
+  const tokenMask = mask ? "••••••••" + mask.slice(-4) : "";
   return NextResponse.json({
-    settings: await readSiteSettings(),
+    settings: { ...settings, nodelocPayToken: "" },
     storage: true,
+    nodelocPayTokenMask: tokenMask,
+    nodelocPayFromEnv: Boolean(
+      (configValue("NODELOC_PAY_APP_ID") || "").trim() &&
+      (configValue("NODELOC_PAY_TOKEN") || "").trim(),
+    ),
     /** 环境变量里已配预设 Key 的服务商 —— 面板里填的会被压过，必须告诉管理员 */
     presetFromEnv: presetProvidersFromEnv(),
     /**
@@ -133,6 +143,14 @@ export async function POST(request: Request) {
      * 被下架的模型（「最垃圾模型」投票后由管理员手动隐藏）。
      * 只接受字符串数组，其余一律当空数组，避免脏数据把整份配置写坏。
      */
+    /* NodeLoc 能量赞助：应用编号明文回显，令牌留空表示「不修改已保存的值」 */
+    nodelocPayAppId: String(body.nodelocPayAppId ?? current.nodelocPayAppId ?? "")
+      .trim()
+      .slice(0, 120),
+    nodelocPayToken:
+      body.nodelocPayToken === undefined || String(body.nodelocPayToken).trim() === ""
+        ? String(current.nodelocPayToken ?? "")
+        : String(body.nodelocPayToken).trim().slice(0, 300),
     hiddenModels: Array.isArray(body.hiddenModels)
       ? Array.from(
           new Set(
@@ -160,5 +178,9 @@ export async function POST(request: Request) {
    * 现在前端可以把回读值直接填进表单，存没存进去一眼能看出来。
    */
   const saved = await readSiteSettings();
-  return NextResponse.json({ ok: true, settings: saved, verified: saved.cloudSaveDefault === next.cloudSaveDefault });
+  return NextResponse.json({
+    ok: true,
+    settings: { ...saved, nodelocPayToken: "" },
+    verified: saved.cloudSaveDefault === next.cloudSaveDefault,
+  });
 }
