@@ -24,6 +24,10 @@ export const KEYS = {
   userEmail: (email: string) => `user:email:${email.toLowerCase()}`,
   /** GitHub 用户 id → 本站 userId（OAuth 登录时按 id 直达，避免遍历全部用户） */
   githubId: (githubId: string) => `user:github:${githubId}`,
+  /** NodeLoc 稳定 id → 本站 userId */
+  nodelocId: (sub: string) => `user:nodeloc:${sub}`,
+  /** NodeLoc OAuth state 一次性领取标记（10 分钟，del 的返回值即原子判定） */
+  nodelocState: (state: string) => `oauth:nodeloc:state:${state}`,
   session: (sessionId: string) => `session:${sessionId}`,
   userSessions: (userId: string) => `user:sessions:${userId}`,
   chat: (userId: string, conversationId: string) => `chat:${userId}:${conversationId}`,

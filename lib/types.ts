@@ -253,6 +253,14 @@ export interface SiteSettings {
    */
   githubOauthDomains: GithubOauthDomainEntry[];
 
+  /* ---- NodeLoc 登录（OAuth 2.0 / OIDC）----
+   * 与「NodeLoc 能量赞助」的收款凭据完全无关：那边是收款，这边是登录。
+   * 多域名时每个域名要在 NodeLoc 应用管理页各建一个应用。
+   */
+  nodelocClientId: string;
+  nodelocClientSecret: string;
+  nodelocOauthDomains: GithubOauthDomainEntry[];
+
   /* ---- 站点预设 API Key（管理员面板里填，免去改环境变量）---- */
 
   /**
@@ -329,6 +337,9 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   githubClientId: "",
   githubClientSecret: "",
   githubOauthDomains: [],
+  nodelocClientId: "",
+  nodelocClientSecret: "",
+  nodelocOauthDomains: [],
   presetKeys: {},
   providerModels: {},
   hiddenModels: [],

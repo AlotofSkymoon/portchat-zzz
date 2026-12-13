@@ -47,6 +47,7 @@ function publicSettings(settings: SiteSettings): SiteSettings {
     presetKeys: {},
     nodelocPayKey: "",
     nodelocPayToken: "",
+    nodelocClientSecret: "",
   };
 }
 

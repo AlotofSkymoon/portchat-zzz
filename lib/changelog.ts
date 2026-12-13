@@ -45,6 +45,16 @@ export const CHANGELOG: ChangelogDay[] = [
       },
       {
         tag: "new",
+        zh: "新增 NodeLoc 登录：走官方 OAuth 2.0 授权码流程，管理员面板可填应用编号与密钥，也支持按域名各配一套应用。登录页按钮只在配好时出现",
+        en: "Added NodeLoc sign-in via the official OAuth 2.0 authorization-code flow. Admins can set the client id/secret (or one app per domain); the button only appears when configured",
+      },
+      {
+        tag: "improve",
+        zh: "NodeLoc 登录的 state 采用 Cookie 比对 + 服务端一次性领取双重校验；email 权限为必需项，且不拿第三方邮箱认领已有账号（防账号接管）。账号页可绑定与解绑",
+        en: "NodeLoc state uses cookie matching plus a one-time server-side claim; the email scope is required and third-party emails never claim existing accounts. Link/unlink is available in account settings",
+      },
+      {
+        tag: "new",
         zh: "新增易支付兼容协议：管理员面板现在能填应用详情里的四样 —— 商户号、密钥、应用编号 pay_、令牌 tk_，并可选协议 / 下单端点 / 汇率。默认走商户号 + 密钥，复用同一个正在收款的支付应用时不用重新生成令牌",
         en: "Added ePay-compatible support: the admin panel now takes all four values from the app details — merchant id, key, pay_ app id and tk_ token — plus protocol, order endpoint and exchange rate. It defaults to merchant id + key, so reusing an existing live payment app needs no token regeneration",
       },

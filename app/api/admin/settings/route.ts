@@ -13,6 +13,7 @@ import { presetProvidersFromEnv, sanitizePresetKeys } from "@/lib/preset-keys";
 import { sanitizeProviderModels } from "@/lib/config";
 import { serverT, serverT as st } from "@/lib/i18n/server";
 import { configValue } from "@/lib/runtime-config";
+import { nodelocOAuthFromEnv } from "@/lib/nodeloc-oauth-config";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -73,11 +74,14 @@ export async function GET(request: Request) {
       ...settings,
       nodelocPayKey: "",
       nodelocPayToken: "",
+      nodelocClientSecret: "",
     },
     storage: true,
     nodelocPayKeyMask: masked(settings.nodelocPayKey),
     nodelocPayTokenMask: masked(settings.nodelocPayToken),
     nodelocPayFromEnv: Boolean(envReady),
+    nodelocClientSecretMask: masked(settings.nodelocClientSecret),
+    nodelocOauthFromEnv: nodelocOAuthFromEnv(),
     /** 环境变量里已配预设 Key 的服务商 —— 面板里填的会被压过，必须告诉管理员 */
     presetFromEnv: presetProvidersFromEnv(),
     /**
@@ -136,6 +140,18 @@ export async function POST(request: Request) {
     githubOauthDomains: sanitizeOauthDomains(
       body.githubOauthDomains ?? current.githubOauthDomains ?? [],
       current.githubOauthDomains ?? [],
+    ),
+    /* NodeLoc 登录：应用编号可回显，Secret 留空表示不修改 */
+    nodelocClientId: String(body.nodelocClientId ?? current.nodelocClientId ?? "")
+      .trim()
+      .slice(0, 200),
+    nodelocClientSecret:
+      body.nodelocClientSecret === undefined || String(body.nodelocClientSecret).trim() === ""
+        ? String(current.nodelocClientSecret ?? "")
+        : String(body.nodelocClientSecret).trim().slice(0, 300),
+    nodelocOauthDomains: sanitizeOauthDomains(
+      body.nodelocOauthDomains ?? current.nodelocOauthDomains ?? [],
+      current.nodelocOauthDomains ?? [],
     ),
     /* 站点预设 Key：按服务商存，值不对外下发 */
     presetKeys: sanitizePresetKeys(body.presetKeys ?? current.presetKeys ?? {}),
@@ -211,7 +227,12 @@ export async function POST(request: Request) {
   const saved = await readSiteSettings();
   return NextResponse.json({
     ok: true,
-    settings: { ...saved, nodelocPayKey: "", nodelocPayToken: "" },
+    settings: {
+      ...saved,
+      nodelocPayKey: "",
+      nodelocPayToken: "",
+      nodelocClientSecret: "",
+    },
     verified: saved.cloudSaveDefault === next.cloudSaveDefault,
   });
 }

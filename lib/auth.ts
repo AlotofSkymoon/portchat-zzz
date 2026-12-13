@@ -59,6 +59,11 @@ export interface UserRecord {
       id: string;
       login: string;
     };
+    /** NodeLoc：id 是 provider 的稳定标识（优先自带 id/sub，否则由邮箱派生） */
+    nodeloc?: {
+      id: string;
+      login: string;
+    };
   };
   /**
    * 自定义昵称。用户不想把邮箱露在界面上时用它。
@@ -105,6 +110,7 @@ export interface TwoFactorState {
 
 export interface OAuthBindings {
   github?: { id: string; login: string };
+  nodeloc?: { id: string; login: string };
 }
 
 export function readTwoFactor(user: UserRecord | null | undefined): TwoFactorState | null {

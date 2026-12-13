@@ -11,6 +11,7 @@ import {
   DeleteAccountCard,
   EmailCard,
   GithubBindCard,
+  NodelocBindCard,
   NicknameCard,
   QrLoginCard,
   TwoFactorCard,
@@ -134,6 +135,7 @@ export function AccountClient({ user }: { user: AccountUser }) {
               <NicknameCard onChanged={() => router.refresh()} />
               <EmailCard onChanged={() => router.refresh()} />
               <GithubBindCard redirect="/account" />
+              <NodelocBindCard redirect="/account" />
               <QrLoginCard />
               <TwoFactorCard />
               <DeleteAccountCard />

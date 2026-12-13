@@ -312,6 +312,10 @@ interface SiteSettings {
   githubClientSecret: string;
   /** 多域名部署：每个域名一套独立的 OAuth App */
   githubOauthDomains: { domain: string; clientId: string; clientSecret: string }[];
+  /** NodeLoc 登录（OAuth）：与应用管理页里的应用编号 / 密钥对应 */
+  nodelocClientId: string;
+  nodelocClientSecret: string;
+  nodelocOauthDomains: { domain: string; clientId: string; clientSecret: string }[];
   /** 站点预设 API Key：内置服务商 → Key。填了所有用户都能用，不用自己填 */
   presetKeys: Record<string, string>;
   /** NodeLoc 能量赞助：应用详情里的四样凭据 + 协议 / 端点 / 汇率 */
@@ -355,6 +359,9 @@ function SiteSettingsCard() {
     githubClientId: "",
     githubClientSecret: "",
     githubOauthDomains: [],
+    nodelocClientId: "",
+    nodelocClientSecret: "",
+    nodelocOauthDomains: [],
     presetKeys: {},
     nodelocPayPid: "",
     nodelocPayKey: "",
@@ -369,6 +376,8 @@ function SiteSettingsCard() {
   const [nodelocPayKeyMask, setNodelocPayKeyMask] = React.useState("");
   const [nodelocPayTokenMask, setNodelocPayTokenMask] = React.useState("");
   const [nodelocPayFromEnv, setNodelocPayFromEnv] = React.useState(false);
+  const [nodelocClientSecretMask, setNodelocClientSecretMask] = React.useState("");
+  const [nodelocOauthFromEnv, setNodelocOauthFromEnv] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
   /**
    * 读取结果的提示。
@@ -428,6 +437,8 @@ function SiteSettingsCard() {
         nodelocPayKeyMask?: string;
         nodelocPayTokenMask?: string;
         nodelocPayFromEnv?: boolean;
+        nodelocClientSecretMask?: string;
+        nodelocOauthFromEnv?: boolean;
       };
 
       if (!res.ok) {
@@ -454,6 +465,11 @@ function SiteSettingsCard() {
           contactValue: data.settings.contactValue ?? "",
           githubClientId: data.settings.githubClientId ?? "",
           githubClientSecret: data.settings.githubClientSecret ?? "",
+          nodelocClientId: data.settings.nodelocClientId ?? "",
+          nodelocClientSecret: "",
+          nodelocOauthDomains: Array.isArray(data.settings.nodelocOauthDomains)
+            ? data.settings.nodelocOauthDomains
+            : [],
           presetKeys: data.settings.presetKeys ?? {},
           nodelocPayPid: data.settings.nodelocPayPid ?? "",
           nodelocPayKey: "",
@@ -474,6 +490,8 @@ function SiteSettingsCard() {
       setNodelocPayKeyMask(String(data.nodelocPayKeyMask ?? ""));
       setNodelocPayTokenMask(String(data.nodelocPayTokenMask ?? ""));
       setNodelocPayFromEnv(Boolean(data.nodelocPayFromEnv));
+      setNodelocClientSecretMask(String(data.nodelocClientSecretMask ?? ""));
+      setNodelocOauthFromEnv(Boolean(data.nodelocOauthFromEnv));
       setPresetFromEnv(Array.isArray(data.presetFromEnv) ? data.presetFromEnv : []);
       // storage:false 表示后端没配存储，配置能读但保存会失败，提前告知
       if (data.storage === false) {
@@ -793,6 +811,145 @@ function SiteSettingsCard() {
                 {githubFromEnv ? (
                   <p className="text-[11px] text-amber-600 dark:text-amber-400">
                     {t("admin.githubFromEnv")}
+                  </p>
+                ) : null}
+              </div>
+
+              {/* NodeLoc 登录：OAuth 应用编号 + 密钥，可与能量赞助共用同一账号体系但凭据独立 */}
+              <div className="space-y-2 rounded-lg border border-dashed p-3">
+                <Label className="flex items-center gap-2">
+                  <Zap className="h-4 w-4" />
+                  {t("admin.nodelocOauth")}
+                </Label>
+                <p className="text-[11px] leading-relaxed text-muted-foreground">
+                  {t("admin.nodelocOauthIntro")}
+                </p>
+                <Input
+                  id="ss-nl-oauth-id"
+                  placeholder={t("admin.nodelocOauthClientId")}
+                  value={form.nodelocClientId}
+                  onChange={(e) => setForm((f) => ({ ...f, nodelocClientId: e.target.value }))}
+                  autoComplete="off"
+                />
+                <Input
+                  id="ss-nl-oauth-secret"
+                  type="password"
+                  placeholder={
+                    nodelocClientSecretMask
+                      ? t("admin.nodelocOauthSecretSaved", { mask: nodelocClientSecretMask })
+                      : t("admin.nodelocOauthClientSecret")
+                  }
+                  value={form.nodelocClientSecret}
+                  onChange={(e) => setForm((f) => ({ ...f, nodelocClientSecret: e.target.value }))}
+                  autoComplete="off"
+                />
+                <p className="text-[11px] text-muted-foreground">
+                  {t("admin.nodelocOauthCallback")}{" "}
+                  <code className="rounded bg-muted/50 px-1 py-0.5">
+                    /api/auth/oauth/nodeloc/callback
+                  </code>
+                </p>
+                <p className="text-[11px] text-muted-foreground">
+                  {t("admin.nodelocOauthEmailHint")}
+                </p>
+
+                {/* 多域名：NodeLoc 应用的回调 URI 写死，一个应用只对应一个域名 */}
+                <div className="space-y-2 rounded-md border border-border/60 p-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <Label className="text-xs">{t("admin.nodelocOauthDomains")}</Label>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() =>
+                        setForm((f) => ({
+                          ...f,
+                          nodelocOauthDomains: [
+                            ...f.nodelocOauthDomains,
+                            { domain: "", clientId: "", clientSecret: "" },
+                          ],
+                        }))
+                      }
+                    >
+                      <Plus className="mr-1 h-3 w-3" />
+                      {t("admin.githubOauthDomainAdd")}
+                    </Button>
+                  </div>
+                  {form.nodelocOauthDomains.length === 0 ? (
+                    <p className="text-[11px] text-muted-foreground">
+                      {t("admin.nodelocOauthDomainsEmpty")}
+                    </p>
+                  ) : (
+                    form.nodelocOauthDomains.map((entry, i) => (
+                      <div key={i} className="space-y-1 rounded-md bg-muted/30 p-2">
+                        <div className="flex gap-1.5">
+                          <Input
+                            className="h-8 text-xs"
+                            placeholder={t("admin.githubOauthDomainPlaceholder")}
+                            value={entry.domain}
+                            onChange={(e) =>
+                              setForm((f) => ({
+                                ...f,
+                                nodelocOauthDomains: f.nodelocOauthDomains.map((x, j) =>
+                                  j === i ? { ...x, domain: e.target.value } : x,
+                                ),
+                              }))
+                            }
+                          />
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8 shrink-0"
+                            aria-label={t("admin.githubOauthDomainRemove")}
+                            onClick={() =>
+                              setForm((f) => ({
+                                ...f,
+                                nodelocOauthDomains: f.nodelocOauthDomains.filter((_, j) => j !== i),
+                              }))
+                            }
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        </div>
+                        <Input
+                          className="h-8 text-xs"
+                          placeholder={t("admin.nodelocOauthClientId")}
+                          value={entry.clientId}
+                          onChange={(e) =>
+                            setForm((f) => ({
+                              ...f,
+                              nodelocOauthDomains: f.nodelocOauthDomains.map((x, j) =>
+                                j === i ? { ...x, clientId: e.target.value } : x,
+                              ),
+                            }))
+                          }
+                        />
+                        <Input
+                          className="h-8 text-xs"
+                          type="password"
+                          placeholder={t("admin.nodelocOauthClientSecret")}
+                          value={entry.clientSecret}
+                          onChange={(e) =>
+                            setForm((f) => ({
+                              ...f,
+                              nodelocOauthDomains: f.nodelocOauthDomains.map((x, j) =>
+                                j === i ? { ...x, clientSecret: e.target.value } : x,
+                              ),
+                            }))
+                          }
+                        />
+                      </div>
+                    ))
+                  )}
+                  <p className="text-[11px] text-muted-foreground">
+                    {t("admin.nodelocOauthCurrentHost")} {currentHost || "—"}
+                  </p>
+                </div>
+
+                {nodelocOauthFromEnv ? (
+                  <p className="text-[11px] text-amber-600 dark:text-amber-400">
+                    {t("admin.nodelocOauthFromEnv")}
                   </p>
                 ) : null}
               </div>

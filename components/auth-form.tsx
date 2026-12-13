@@ -14,6 +14,7 @@ import {
   LogIn,
   Sparkles,
   UserPlus,
+  Zap,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -73,6 +74,46 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
         if (alive) setGithubEnabled(!!data.enabled);
       } catch {
         if (alive) setGithubEnabled(false);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  /* ---- OAuth 回跳失败：把原因说清楚，别让人对着登录页猜 ---- */
+  React.useEffect(() => {
+    const code = searchParams.get("oauth_error");
+    if (!code) return;
+    const keys: Record<string, string> = {
+      state: "auth.oauthErrorState",
+      state_expired: "auth.oauthErrorState",
+      bad_request: "auth.oauthErrorGeneric",
+      not_configured: "auth.oauthErrorNotConfigured",
+      token: "auth.oauthErrorToken",
+      profile: "auth.oauthErrorProfile",
+      email_required: "auth.oauthErrorEmailRequired",
+      email_taken: "auth.oauthErrorEmailTaken",
+      denied: "auth.oauthErrorDenied",
+      provider_error: "auth.oauthErrorGeneric",
+      already_bound: "auth.oauthErrorAlreadyBound",
+      need_login: "auth.oauthErrorNeedLogin",
+      storage: "auth.oauthErrorStorage",
+    };
+    toast.error(t(keys[code] ?? "auth.oauthErrorGeneric"));
+  }, [searchParams, t]);
+
+  /* ---- NodeLoc 登录：没配应用就不显示按钮 ---- */
+  const [nodelocEnabled, setNodelocEnabled] = React.useState(false);
+  React.useEffect(() => {
+    let alive = true;
+    void (async () => {
+      try {
+        const res = await fetch("/api/auth/oauth/nodeloc?probe=1", { signal: timeoutSignal(8_000) });
+        const data = (await res.json().catch(() => ({}))) as { enabled?: boolean };
+        if (alive) setNodelocEnabled(!!data.enabled);
+      } catch {
+        if (alive) setNodelocEnabled(false);
       }
     })();
     return () => {
@@ -548,26 +589,42 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
             </div>
           ) : null}
 
-          {githubEnabled ? (
+          {githubEnabled || nodelocEnabled ? (
             <>
               <div className="flex items-center gap-3">
                 <span className="h-px flex-1 bg-border" />
                 <span className="text-xs text-muted-foreground">{t("auth.orUse")}</span>
                 <span className="h-px flex-1 bg-border" />
               </div>
-              <Button
-                type="button"
-                variant="outline"
-                className="w-full"
-                onClick={() => {
-                  // 整页跳转（不是 fetch）：要带着浏览器去 GitHub 授权页
-                  const qs = redirectTo ? `?redirect=${encodeURIComponent(redirectTo)}` : "";
-                  window.location.href = `/api/auth/oauth/github${qs}`;
-                }}
-              >
-                <Github className="h-4 w-4" />
-                {t("auth.loginWithGithub")}
-              </Button>
+              {githubEnabled ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full"
+                  onClick={() => {
+                    // 整页跳转（不是 fetch）：要带着浏览器去 GitHub 授权页
+                    const qs = redirectTo ? `?redirect=${encodeURIComponent(redirectTo)}` : "";
+                    window.location.href = `/api/auth/oauth/github${qs}`;
+                  }}
+                >
+                  <Github className="h-4 w-4" />
+                  {t("auth.loginWithGithub")}
+                </Button>
+              ) : null}
+              {nodelocEnabled ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full"
+                  onClick={() => {
+                    const qs = redirectTo ? `?redirect=${encodeURIComponent(redirectTo)}` : "";
+                    window.location.href = `/api/auth/oauth/nodeloc${qs}`;
+                  }}
+                >
+                  <Zap className="h-4 w-4" />
+                  {t("auth.loginWithNodeloc")}
+                </Button>
+              ) : null}
             </>
           ) : null}
 

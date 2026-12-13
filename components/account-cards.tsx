@@ -18,6 +18,7 @@ import {
   Mail,
   ShieldCheck,
   Trash2,
+  Zap,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -325,6 +326,119 @@ export function GithubBindCard({ redirect = "/chat" }: { redirect?: string } = {
         <Button type="button" variant="secondary" size="sm" disabled={busy} onClick={startBind}>
           {busy ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : null}
           {t("settings.githubBindAction")}
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/**
+ * NodeLoc 绑定卡片（账号页，仅登录可见）。
+ *
+ * 与 GitHub 卡片同构，但走 /api/auth/oauth/nodeloc。
+ * ⚠️ 由 NodeLoc 建的账号没有密码，解绑会被服务端拒绝 —— 那样会把自己锁在门外，
+ *    提示语里说清楚要先设密码。
+ */
+export function NodelocBindCard({ redirect = "/account" }: { redirect?: string } = {}) {
+  const { t } = useI18n();
+  const [loading, setLoading] = React.useState(true);
+  const [enabled, setEnabled] = React.useState(false);
+  const [bound, setBound] = React.useState(false);
+  const [username, setUsername] = React.useState<string | null>(null);
+  const [busy, setBusy] = React.useState(false);
+
+  const load = React.useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await fetch("/api/auth/oauth/nodeloc/bind", { signal: timeoutSignal(8_000) });
+      const data = (await res.json().catch(() => ({}))) as {
+        enabled?: boolean;
+        bound?: boolean;
+        login?: string | null;
+      };
+      setEnabled(!!data.enabled);
+      setBound(!!data.bound);
+      setUsername(data.login ?? null);
+    } catch {
+      /* 查不到就当没配 */
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  React.useEffect(() => {
+    void load();
+  }, [load]);
+
+  function startBind() {
+    setBusy(true);
+    window.location.href = `/api/auth/oauth/nodeloc?mode=bind&redirect=${encodeURIComponent(redirect)}`;
+  }
+
+  async function unbind() {
+    setBusy(true);
+    try {
+      const res = await fetch("/api/auth/oauth/nodeloc/bind", {
+        method: "DELETE",
+        signal: timeoutSignal(8_000),
+      });
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        toast.error(data.error ?? t("common.retryLater"));
+        return;
+      }
+      toast.success(t("settings.nodelocUnbindOk"));
+      await load();
+    } catch {
+      toast.error(t("common.retryLater"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (loading) {
+    return (
+      <div className="flex items-center gap-2 rounded-xl border border-border/70 bg-card/40 px-3 py-3 text-xs text-muted-foreground">
+        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+        {t("common.loading")}
+      </div>
+    );
+  }
+
+  if (!enabled) return null;
+
+  return (
+    <div className="space-y-3 rounded-xl border border-border/70 bg-card/40 px-3 py-3">
+      <div className="flex items-start justify-between gap-3">
+        <div className="pr-3">
+          <p className="text-sm font-medium">{t("settings.nodelocBind")}</p>
+          <p className="text-xs text-muted-foreground">
+            {bound ? t("settings.nodelocBindOnDesc") : t("settings.nodelocBindDesc")}
+          </p>
+          {bound && username ? (
+            <p className="mt-1 font-mono text-xs text-muted-foreground">@{username}</p>
+          ) : null}
+        </div>
+        <Zap className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+      </div>
+
+      {bound ? (
+        <>
+          <Button
+            type="button"
+            variant="destructive"
+            size="sm"
+            disabled={busy}
+            onClick={() => void unbind()}
+          >
+            {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : t("settings.nodelocUnbind")}
+          </Button>
+          <p className="text-[11px] text-muted-foreground">{t("settings.nodelocUnbindHint")}</p>
+        </>
+      ) : (
+        <Button type="button" variant="secondary" size="sm" disabled={busy} onClick={startBind}>
+          {busy ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : null}
+          {t("settings.nodelocBindAction")}
         </Button>
       )}
     </div>
